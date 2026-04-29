@@ -31,7 +31,7 @@ It is a simple yet addictive educational tool designed to test your spatial know
 
 ## Live Demo
 
-*[Placeholder for Link to Live Demo, e.g., GitHub Pages]*
+*[Live Demo](https://stefanpopescu-ai.github.io/Overland-Map-Game/)*
 
 ## Installation & Local Usage
 
