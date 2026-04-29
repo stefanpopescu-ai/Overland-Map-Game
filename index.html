@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overland</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* =========================================
+   BASE STYLES & CSS VARIABLES
+   ========================================= */
+:root {
+  --bg-main: #f8fafc;
+  --bg-panel: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --border-light: #e2e8f0;
+  --accent-blue: #3b82f6;
+  --accent-blue-hover: #2563eb;
+  --success: #10b981;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+}
+
+@media(prefers-color-scheme: dark) {
+  :root {
+    --bg-main: #0f172a;
+    --bg-panel: #1e293b;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --border-light: #334155;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg-main); color: var(--text-main); }
+#root { display: flex; flex-direction: column; min-height: 100vh; max-width: 900px; margin: 0 auto; background: var(--bg-panel); box-shadow: 0 0 40px rgba(0,0,0,0.05); }
+
+/* =========================================
+   TOP HEADER & STATS
+   ========================================= */
+.top-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--border-light); }
+.game-title { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-main); }
+.stats-row { display: flex; gap: 24px; }
+.stat { text-align: center; }
+.stat-n { font-size: 20px; font-weight: 600; line-height: 1; }
+.stat-l { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
+
+/* =========================================
+   DIFFICULTY MODE SELECTOR
+   ========================================= */
+.mode-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border-light); background: var(--bg-main); }
+.mode-label { font-size: 12px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; margin-right: 8px; }
+.mode-btn { padding: 6px 16px; border-radius: 100px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border-light); background: transparent; color: var(--text-muted); transition: all 0.2s; }
+.mode-btn:hover { background: var(--border-light); color: var(--text-main); }
+
+.mode-btn.active-easy { background: #dcfce7; color: #15803d; border-color: #86efac; }
+.mode-btn.active-medium { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+.mode-btn.active-hard { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+@media(prefers-color-scheme: dark) {
+  .mode-btn.active-easy { background: rgba(21, 128, 61, 0.2); color: #86efac; border-color: rgba(22, 101, 52, 0.5); }
+  .mode-btn.active-medium { background: rgba(133, 77, 14, 0.2); color: #fde047; border-color: rgba(113, 63, 18, 0.5); }
+  .mode-btn.active-hard { background: rgba(153, 27, 27, 0.2); color: #fca5a5; border-color: rgba(127, 29, 29, 0.5); }
+}
+
+/* =========================================
+   MISSION INFO (Start & End Countries)
+   ========================================= */
+.mission-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border-light); }
+.country-pill { display: inline-flex; align-items: center; padding: 6px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.pill-start { background: var(--success); color: white; }
+.pill-end { background: var(--danger); color: white; }
+.mission-sep { color: var(--text-muted); font-size: 16px; font-weight: bold; }
+
+/* =========================================
+   MAP AREA & SVG STYLES
+   ========================================= */
+#map-wrap { position: relative; background: #bae6fd; overflow: hidden; min-height: 380px; box-shadow: inset 0 0 20px rgba(0,0,0,0.05); }
+@media(prefers-color-scheme: dark) { #map-wrap { background: #082f49; } }
+#map-wrap svg { display: block; width: 100%; height: 100%; }
+
+.country-path { stroke-width: 0.5px; cursor: default; transition: fill 0.3s ease, stroke 0.3s ease; }
+.country-path.land { fill: #f1f5f9; stroke: #cbd5e1; }
+@media(prefers-color-scheme: dark) { .country-path.land { fill: #1e293b; stroke: #334155; } }
+
+.country-path.hidden { fill: transparent !important; stroke: transparent !important; }
+.country-path.ghost { fill: #e2e8f0; stroke: #cbd5e1; opacity: 0.4; }
+@media(prefers-color-scheme: dark) { .country-path.ghost { fill: #0f172a; stroke: #1e293b; opacity: 0.5; } }
+
+/* Highlight colors */
+.country-path.hl-start { fill: #22c55e !important; stroke: #14532d !important; stroke-width: 1px; }
+.country-path.hl-end { fill: #ef4444 !important; stroke: #7f1d1d !important; stroke-width: 1px; }
+.country-path.hl-guess { fill: #3b82f6 !important; stroke: #1e3a8a !important; stroke-width: 1px; }
+.country-path.hl-correct { fill: #10b981 !important; stroke: #064e3b !important; stroke-width: 1px; }
+.country-path.hl-reveal { fill: #f59e0b !important; stroke: #78350f !important; stroke-width: 1px; }
+
+/* The new floating label / tooltip */
+.map-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: #1e293b;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 10;
+  box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2), 0 4px 6px -4px rgba(0,0,0,0.1);
+  transform: translate(-50%, -100%);
+  margin-top: -12px; /* Float slightly above the mouse */
+}
+/* Little arrow pointing down */
+.map-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border-width: 6px;
+  border-style: solid;
+  border-color: #1e293b transparent transparent transparent;
+}
+@media(prefers-color-scheme: dark) {
+  .map-tooltip { background: #f8fafc; color: #0f172a; }
+  .map-tooltip::after { border-color: #f8fafc transparent transparent transparent; }
+}
+
+.mode-hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.9); border-radius: 100px; padding: 6px 16px; font-size: 12px; font-weight: 500; color: var(--text-main); white-space: nowrap; pointer-events: none; z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,0.1); backdrop-filter: blur(4px); }
+@media(prefers-color-scheme: dark) { .mode-hint { background: rgba(30,41,59,0.9); } }
+
+/* =========================================
+   BOTTOM PANEL (Input, Trail, Controls)
+   ========================================= */
+.bottom-panel { padding: 20px 24px; border-top: 1px solid var(--border-light); display: flex; flex-direction: column; gap: 16px; }
+
+/* Trail styling */
+.path-trail { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+.trail-empty { font-size: 13px; color: var(--text-muted); font-style: italic; }
+.trail-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border-light); background: var(--bg-main); color: var(--text-main); box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.trail-chip.t-start { background: #dcfce7; color: #15803d; border-color: #86efac; }
+.trail-chip.t-end { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.trail-chip.t-guess { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+.trail-chip.t-correct { background: #dcfce7; color: #15803d; border-color: #86efac; }
+@media(prefers-color-scheme: dark) {
+  .trail-chip.t-start { background: rgba(21, 128, 61, 0.2); color: #4ade80; border-color: rgba(22, 101, 52, 0.5); }
+  .trail-chip.t-end { background: rgba(153, 27, 27, 0.2); color: #f87171; border-color: rgba(127, 29, 29, 0.5); }
+  .trail-chip.t-guess { background: rgba(30, 64, 175, 0.2); color: #60a5fa; border-color: rgba(30, 58, 138, 0.5); }
+  .trail-chip.t-correct { background: rgba(21, 128, 61, 0.2); color: #4ade80; border-color: rgba(22, 101, 52, 0.5); }
+}
+
+.trail-x { cursor: pointer; font-size: 12px; opacity: 0.5; padding-left: 4px; }
+.trail-x:hover { opacity: 1; color: var(--danger); }
+.trail-arr { font-size: 14px; color: var(--text-muted); font-weight: bold; }
+
+/* Input box and buttons */
+.input-row { display: flex; gap: 12px; position: relative; }
+#cinput { flex: 1; height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border-light); background: var(--bg-main); color: var(--text-main); font-size: 14px; font-family: inherit; outline: none; transition: all 0.2s; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02); }
+#cinput:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.2); }
+#cinput::placeholder { color: var(--text-muted); }
+
+.btn { height: 44px; padding: 0 20px; border-radius: 8px; border: 1px solid var(--border-light); background: var(--bg-main); color: var(--text-main); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+.btn:hover { background: var(--border-light); }
+.btn.btn-add { background: var(--accent-blue); color: white; border-color: var(--accent-blue-hover); }
+.btn.btn-add:hover { background: var(--accent-blue-hover); }
+
+/* Autocomplete Dropdown */
+.ac-drop { position: absolute; top: 50px; left: 0; right: 90px; background: var(--bg-panel); border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; z-index: 50; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+.ac-item { padding: 10px 16px; font-size: 14px; color: var(--text-main); cursor: pointer; border-bottom: 1px solid var(--border-light); }
+.ac-item:last-child { border-bottom: none; }
+.ac-item:hover, .ac-item.sel { background: var(--bg-main); color: var(--accent-blue); font-weight: 600; }
+
+/* Messages */
+.msg-bar { padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; text-align: center; }
+.msg-err { background: #fee2e2; color: #991b1b; }
+.msg-ok { background: #dcfce7; color: #15803d; }
+.msg-info { background: #dbeafe; color: #1e40af; }
+@media(prefers-color-scheme: dark) {
+  .msg-err { background: rgba(153, 27, 27, 0.2); color: #fca5a5; }
+  .msg-ok { background: rgba(21, 128, 61, 0.2); color: #86efac; }
+  .msg-info { background: rgba(30, 64, 175, 0.2); color: #93c5fd; }
+}
+
+.bottom-row { display: flex; gap: 12px; }
+.bottom-row .btn { flex: 1; }
+.btn-reveal { color: var(--warning); border-color: currentColor; background: transparent; }
+.btn-reveal:hover { background: var(--warning); color: white; }
+
+/* Legend */
+.legend { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 4px; }
+.leg-item { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+
+<div id="root">
+  <div class="top-bar">
+    <span class="game-title">Overland</span>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-n" id="s-opt">—</div><div class="stat-l">min steps</div></div>
+      <div class="stat"><div class="stat-n" id="s-your">0</div><div class="stat-l">your steps</div></div>
+      <div class="stat"><div class="stat-n" id="s-tries">0</div><div class="stat-l">attempts</div></div>
+    </div>
+  </div>
+
+  <div class="mode-bar">
+    <span class="mode-label">Difficulty</span>
+    <button class="mode-btn active-easy" id="btn-easy" onclick="setMode('easy')">Easy</button>
+    <button class="mode-btn" id="btn-medium" onclick="setMode('medium')">Medium</button>
+    <button class="mode-btn" id="btn-hard" onclick="setMode('hard')">Hard</button>
+  </div>
+
+  <div class="mission-bar" id="mission-bar">
+    <span style="font-size:13px;color:var(--text-muted)">Loading puzzle...</span>
+  </div>
+
+  <div id="map-wrap">
+    <div class="map-tooltip" id="tooltip"></div>
+    <div class="mode-hint" id="mode-hint"></div>
+  </div>
+
+  <div class="bottom-panel">
+    <div class="path-trail" id="trail"><span class="trail-empty">Your route will appear here</span></div>
+    
+    <div class="input-row">
+      <input id="cinput" type="text" placeholder="Type a bordering country..." autocomplete="off"/>
+      <button class="btn btn-add" onclick="submitInput()">Add Route</button>
+      <div class="ac-drop" id="acdrop" style="display:none"></div>
+    </div>
+    
+    <div id="msgbar" style="display:none"></div>
+    
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#22c55e"></div>Start</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div>End</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#3b82f6"></div>Your route</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#f59e0b"></div>Revealed</div>
+    </div>
+    
+    <div class="bottom-row">
+      <button class="btn btn-reveal" id="btn-reveal" onclick="doReveal()">Reveal Answer</button>
+      <button class="btn" onclick="newGame()">Generate New Puzzle</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+
+<script>
+// Includes all the country mappings
+const NEIGHBORS = {
+  "Afghanistan":["China","Iran","Pakistan","Tajikistan","Turkmenistan","Uzbekistan"],
+  "Albania":["Greece","Kosovo","Montenegro","North Macedonia","Serbia"],
+  "Algeria":["Libya","Mali","Mauritania","Morocco","Niger","Tunisia","Western Sahara"],
+  "Andorra":["France","Spain"],
+  "Angola":["Democratic Republic of the Congo","Republic of the Congo","Namibia","Zambia"],
+  "Argentina":["Bolivia","Brazil","Chile","Paraguay","Uruguay"],
+  "Armenia":["Azerbaijan","Georgia","Iran","Turkey"],
+  "Austria":["Czech Republic","Germany","Hungary","Italy","Liechtenstein","Slovakia","Slovenia","Switzerland"],
+  "Azerbaijan":["Armenia","Georgia","Iran","Russia","Turkey"],
+  "Bangladesh":["India","Myanmar"],
+  "Belarus":["Latvia","Lithuania","Poland","Russia","Ukraine"],
+  "Belgium":["France","Germany","Luxembourg","Netherlands"],
+  "Belize":["Guatemala","Mexico"],
+  "Benin":["Burkina Faso","Niger","Nigeria","Togo"],
+  "Bhutan":["China","India"],
+  "Bolivia":["Argentina","Brazil","Chile","Paraguay","Peru"],
+  "Bosnia and Herzegovina":["Croatia","Montenegro","Serbia"],
+  "Botswana":["Namibia","South Africa","Zambia","Zimbabwe"],
+  "Brazil":["Argentina","Bolivia","Colombia","Guyana","Paraguay","Peru","Suriname","Uruguay","Venezuela"],
+  "Brunei":["Malaysia"],
+  "Bulgaria":["Greece","North Macedonia","Romania","Serbia","Turkey"],
+  "Burkina Faso":["Benin","Ivory Coast","Ghana","Mali","Niger","Togo"],
+  "Burundi":["Democratic Republic of the Congo","Rwanda","Tanzania"],
+  "Cambodia":["Laos","Thailand","Vietnam"],
+  "Cameroon":["Central African Republic","Chad","Equatorial Guinea","Gabon","Nigeria","Republic of the Congo"],
+  "Canada":["United States"],
+  "Central African Republic":["Cameroon","Chad","Democratic Republic of the Congo","Republic of the Congo","South Sudan","Sudan"],
+  "Chad":["Cameroon","Central African Republic","Libya","Niger","Nigeria","Sudan"],
+  "Chile":["Argentina","Bolivia","Peru"],
+  "China":["Afghanistan","Bhutan","India","Kazakhstan","Kyrgyzstan","Laos","Mongolia","Myanmar","Nepal","North Korea","Pakistan","Russia","Tajikistan","Vietnam"],
+  "Colombia":["Brazil","Ecuador","Panama","Peru","Venezuela"],
+  "Republic of the Congo":["Angola","Cameroon","Central African Republic","Democratic Republic of the Congo","Gabon"],
+  "Democratic Republic of the Congo":["Angola","Burundi","Central African Republic","Republic of the Congo","Rwanda","South Sudan","Tanzania","Uganda","Zambia"],
+  "Costa Rica":["Nicaragua","Panama"],
+  "Croatia":["Bosnia and Herzegovina","Hungary","Montenegro","Serbia","Slovenia"],
+  "Czech Republic":["Austria","Germany","Poland","Slovakia"],
+  "Denmark":["Germany"],
+  "Djibouti":["Eritrea","Ethiopia","Somalia"],
+  "Ecuador":["Colombia","Peru"],
+  "Egypt":["Israel","Libya","Palestine","Sudan"],
+  "El Salvador":["Guatemala","Honduras"],
+  "Equatorial Guinea":["Cameroon","Gabon"],
+  "Eritrea":["Djibouti","Ethiopia","Sudan"],
+  "Estonia":["Latvia","Russia"],
+  "Ethiopia":["Djibouti","Eritrea","Kenya","Somalia","South Sudan","Sudan"],
+  "Finland":["Norway","Russia","Sweden"],
+  "France":["Andorra","Belgium","Germany","Italy","Luxembourg","Monaco","Spain","Switzerland"],
+  "Gabon":["Cameroon","Equatorial Guinea","Republic of the Congo"],
+  "Georgia":["Armenia","Azerbaijan","Russia","Turkey"],
+  "Germany":["Austria","Belgium","Czech Republic","Denmark","France","Luxembourg","Netherlands","Poland","Switzerland"],
+  "Ghana":["Burkina Faso","Ivory Coast","Togo"],
+  "Greece":["Albania","Bulgaria","North Macedonia","Turkey"],
+  "Guatemala":["Belize","El Salvador","Honduras","Mexico"],
+  "Guinea":["Guinea-Bissau","Ivory Coast","Liberia","Mali","Senegal","Sierra Leone"],
+  "Guinea-Bissau":["Guinea","Senegal"],
+  "Guyana":["Brazil","Suriname","Venezuela"],
+  "Honduras":["El Salvador","Guatemala","Nicaragua"],
+  "Hungary":["Austria","Croatia","Romania","Serbia","Slovakia","Slovenia","Ukraine"],
+  "India":["Bangladesh","Bhutan","China","Myanmar","Nepal","Pakistan"],
+  "Indonesia":["Malaysia","Papua New Guinea","Timor-Leste"],
+  "Iran":["Afghanistan","Armenia","Azerbaijan","Iraq","Pakistan","Turkey","Turkmenistan"],
+  "Iraq":["Iran","Jordan","Kuwait","Saudi Arabia","Syria","Turkey"],
+  "Israel":["Egypt","Jordan","Lebanon","Palestine","Syria"],
+  "Ivory Coast":["Burkina Faso","Ghana","Guinea","Liberia","Mali"],
+  "Jordan":["Iraq","Israel","Palestine","Saudi Arabia","Syria"],
+  "Kazakhstan":["China","Kyrgyzstan","Russia","Turkmenistan","Uzbekistan"],
+  "Kenya":["Ethiopia","Somalia","South Sudan","Tanzania","Uganda"],
+  "Kosovo":["Albania","Montenegro","North Macedonia","Serbia"],
+  "Kuwait":["Iraq","Saudi Arabia"],
+  "Kyrgyzstan":["China","Kazakhstan","Tajikistan","Uzbekistan"],
+  "Laos":["Cambodia","China","Myanmar","Thailand","Vietnam"],
+  "Latvia":["Belarus","Estonia","Lithuania","Russia"],
+  "Lebanon":["Israel","Syria"],
+  "Lesotho":["South Africa"],
+  "Liberia":["Guinea","Ivory Coast","Sierra Leone"],
+  "Libya":["Algeria","Chad","Egypt","Niger","Sudan","Tunisia"],
+  "Liechtenstein":["Austria","Switzerland"],
+  "Lithuania":["Belarus","Latvia","Poland","Russia"],
+  "Luxembourg":["Belgium","France","Germany"],
+  "Malaysia":["Brunei","Indonesia","Thailand"],
+  "Mali":["Algeria","Burkina Faso","Guinea","Ivory Coast","Mauritania","Niger","Senegal"],
+  "Mauritania":["Algeria","Mali","Morocco","Senegal","Western Sahara"],
+  "Mexico":["Belize","Guatemala","United States"],
+  "Moldova":["Romania","Ukraine"],
+  "Monaco":["France"],
+  "Mongolia":["China","Russia"],
+  "Montenegro":["Albania","Bosnia and Herzegovina","Croatia","Kosovo","Serbia"],
+  "Morocco":["Algeria","Mauritania","Spain","Western Sahara"],
+  "Mozambique":["Malawi","South Africa","Eswatini","Tanzania","Zambia","Zimbabwe"],
+  "Malawi":["Mozambique","Tanzania","Zambia"],
+  "Myanmar":["Bangladesh","China","India","Laos","Thailand"],
+  "Namibia":["Angola","Botswana","South Africa","Zambia"],
+  "Nepal":["China","India"],
+  "Netherlands":["Belgium","Germany"],
+  "Nicaragua":["Costa Rica","Honduras"],
+  "Niger":["Algeria","Benin","Burkina Faso","Chad","Libya","Mali","Nigeria"],
+  "Nigeria":["Benin","Cameroon","Chad","Niger"],
+  "North Korea":["China","Russia","South Korea"],
+  "North Macedonia":["Albania","Bulgaria","Greece","Kosovo","Serbia"],
+  "Norway":["Finland","Russia","Sweden"],
+  "Oman":["Saudi Arabia","United Arab Emirates","Yemen"],
+  "Pakistan":["Afghanistan","China","India","Iran"],
+  "Palestine":["Egypt","Israel","Jordan"],
+  "Panama":["Colombia","Costa Rica"],
+  "Papua New Guinea":["Indonesia"],
+  "Paraguay":["Argentina","Bolivia","Brazil"],
+  "Peru":["Bolivia","Brazil","Chile","Colombia","Ecuador"],
+  "Poland":["Belarus","Czech Republic","Germany","Lithuania","Russia","Slovakia","Ukraine"],
+  "Portugal":["Spain"],
+  "Qatar":["Saudi Arabia"],
+  "Romania":["Bulgaria","Hungary","Moldova","Serbia","Ukraine"],
+  "Russia":["Azerbaijan","Belarus","China","Estonia","Finland","Georgia","Kazakhstan","Latvia","Lithuania","Mongolia","North Korea","Norway","Poland","Ukraine"],
+  "Rwanda":["Burundi","Democratic Republic of the Congo","Tanzania","Uganda"],
+  "Saudi Arabia":["Iraq","Jordan","Kuwait","Oman","Qatar","United Arab Emirates","Yemen"],
+  "Senegal":["Guinea","Guinea-Bissau","Gambia","Mali","Mauritania"],
+  "Gambia":["Senegal"],
+  "Serbia":["Bosnia and Herzegovina","Bulgaria","Croatia","Hungary","Kosovo","Montenegro","North Macedonia","Romania"],
+  "Sierra Leone":["Guinea","Liberia"],
+  "Slovakia":["Austria","Czech Republic","Hungary","Poland","Ukraine"],
+  "Slovenia":["Austria","Croatia","Hungary","Italy"],
+  "Somalia":["Djibouti","Ethiopia","Kenya"],
+  "South Africa":["Botswana","Lesotho","Mozambique","Namibia","Eswatini","Zimbabwe"],
+  "Eswatini":["Mozambique","South Africa"],
+  "South Korea":["North Korea"],
+  "South Sudan":["Central African Republic","Democratic Republic of the Congo","Ethiopia","Kenya","Sudan","Uganda"],
+  "Spain":["Andorra","France","Morocco","Portugal"],
+  "Sudan":["Central African Republic","Chad","Egypt","Eritrea","Ethiopia","Libya","South Sudan"],
+  "Suriname":["Brazil","Guyana"],
+  "Sweden":["Finland","Norway"],
+  "Switzerland":["Austria","France","Germany","Italy","Liechtenstein"],
+  "Syria":["Iraq","Israel","Jordan","Lebanon","Turkey"],
+  "Tajikistan":["Afghanistan","China","Kyrgyzstan","Uzbekistan"],
+  "Tanzania":["Burundi","Democratic Republic of the Congo","Kenya","Malawi","Mozambique","Rwanda","Uganda","Zambia"],
+  "Thailand":["Cambodia","Laos","Malaysia","Myanmar"],
+  "Timor-Leste":["Indonesia"],
+  "Togo":["Benin","Burkina Faso","Ghana"],
+  "Tunisia":["Algeria","Libya"],
+  "Turkey":["Armenia","Azerbaijan","Bulgaria","Georgia","Greece","Iran","Iraq","Syria"],
+  "Turkmenistan":["Afghanistan","Iran","Kazakhstan","Uzbekistan"],
+  "Uganda":["Democratic Republic of the Congo","Kenya","Rwanda","South Sudan","Tanzania"],
+  "Ukraine":["Belarus","Hungary","Moldova","Poland","Romania","Russia","Slovakia"],
+  "United Arab Emirates":["Oman","Saudi Arabia"],
+  "United States":["Canada","Mexico"],
+  "Uruguay":["Argentina","Brazil"],
+  "Uzbekistan":["Afghanistan","Kazakhstan","Kyrgyzstan","Tajikistan","Turkmenistan"],
+  "Venezuela":["Brazil","Colombia","Guyana"],
+  "Vietnam":["Cambodia","China","Laos"],
+  "Western Sahara":["Algeria","Mauritania","Morocco"],
+  "Yemen":["Oman","Saudi Arabia"],
+  "Zambia":["Angola","Botswana","Democratic Republic of the Congo","Malawi","Mozambique","Namibia","Tanzania","Zimbabwe"],
+  "Zimbabwe":["Botswana","Mozambique","South Africa","Zambia"]
+};
+
+// **FIXED: Added "United States of America" so it isn't treated as a blank/ghost country**
+const TOPO_ALIAS = {
+  "Côte d'Ivoire": "Ivory Coast",
+  "Dem. Rep. Congo": "Democratic Republic of the Congo",
+  "Congo": "Republic of the Congo",
+  "Bosnia and Herz.": "Bosnia and Herzegovina",
+  "N. Macedonia": "North Macedonia",
+  "S. Sudan": "South Sudan",
+  "Central African Rep.": "Central African Republic",
+  "W. Sahara": "Western Sahara",
+  "eSwatini": "Eswatini",
+  "Czechia": "Czech Republic",
+  "Dominican Rep.": "Dominican Republic",
+  "United States of America": "United States"
+};
+
+const ALL = Object.keys(NEIGHBORS).sort();
+let mode = 'easy';
+let G = {start:null, end:null, shortest:[], solved:false, revealed:false, attempts:0};
+let userPath = [];
+let acList = [], acIdx = -1;
+let pathSel = null, meshSel = null, topoWorld = null;
+
+function gameName(n){ return TOPO_ALIAS[n] || n; }
+
+function bfs(s, e){
+  if(s === e) return [s];
+  const q = [[s]], vis = new Set([s]);
+  while(q.length){
+    const path = q.shift(), cur = path[path.length-1];
+    for(const nb of (NEIGHBORS[cur]||[])){
+      if(nb === e) return [...path, nb];
+      if(!vis.has(nb)){ vis.add(nb); q.push([...path, nb]); }
+    }
+  }
+  return null;
+}
+
+function pickPair(){
+  const pool = ALL.filter(c => (NEIGHBORS[c]||[]).length >= 2);
+  let att = 0, start, end, path;
+  do {
+    start = pool[Math.floor(Math.random() * pool.length)];
+    end = pool[Math.floor(Math.random() * pool.length)];
+    if(start === end) continue;
+    path = bfs(start, end);
+    att++;
+  } while((!path || path.length < 5 || path.length > 10) && att < 400);
+  return path ? {start, end, shortest:path} : null;
+}
+
+function setMode(m){
+  mode = m;
+  ['easy','medium','hard'].forEach(x => {
+    document.getElementById('btn-'+x).className = 'mode-btn' + (x === m ? ' active-'+x : '');
+  });
+  updateModeHint();
+  updateMap();
+}
+
+function updateModeHint(){
+  const hint = document.getElementById('mode-hint');
+  if(mode === 'easy') hint.textContent = 'Hover over the map to see country names';
+  else if(mode === 'medium') hint.textContent = 'Full map — no labels';
+  else hint.textContent = 'Hard Mode: Hidden Map';
+}
+
+function visibleSet(){
+  if(mode === 'easy' || mode === 'medium') return null;
+  const s = new Set(userPath);
+  s.add(G.start);
+  s.add(G.end); // Always allow the destination to be visible
+  if(G.revealed) G.shortest.forEach(c => s.add(c));
+  return s;
+}
+
+function updateMap(){
+  if(!pathSel) return;
+  const guessSet = new Set(userPath);
+  const revSet = G.revealed ? new Set(G.shortest) : new Set();
+  const vis = visibleSet();
+
+  pathSel.attr('class', d => {
+    const raw = d.properties && d.properties.name || '';
+    const n = gameName(raw);
+    const inGame = !!NEIGHBORS[n];
+    const base = 'country-path';
+
+    if(mode === 'hard') {
+      if(!vis || !vis.has(n)) return base + ' hidden';
+    }
+
+    if(n === G.start) return base + ' hl-start';
+    if(n === G.end) return base + ' hl-end';
+    
+    if(G.solved && G.shortest.includes(n)){
+      return base + ' hl-correct';
+    }
+    
+    if(revSet.has(n) && n !== G.start && n !== G.end) return base + ' hl-reveal';
+    if(guessSet.has(n) && n !== G.start) return base + ' hl-guess';
+    
+    if(inGame) return base + ' land';
+    return base + ' ghost';
+  });
+
+  // **FIXED: Hide the internal bordering mesh completely in hard mode**
+  // Otherwise the user could just trace the empty shapes of the countries.
+  if(meshSel){
+    meshSel.style('display', mode === 'hard' ? 'none' : null);
+  }
+}
+
+function initMap(){
+  const wrap = document.getElementById('map-wrap');
+  const W = wrap.clientWidth || 800;
+  const H = Math.max(380, Math.round(W * 0.55));
+  wrap.style.height = H + 'px';
+  const tooltip = document.getElementById('tooltip');
+
+  const svgEl = d3.select('#map-wrap').append('svg')
+    .attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+
+  const proj = d3.geoNaturalEarth1().scale(W / 6.2).translate([W / 2, H / 2.1]);
+  const pathGen = d3.geoPath(proj);
+
+  d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(world => {
+    topoWorld = world;
+    const features = topojson.feature(world, world.objects.countries).features;
+
+    pathSel = svgEl.selectAll('path.country-path')
+      .data(features).join('path')
+      .attr('class', 'country-path land')
+      .attr('d', pathGen)
+      .on('mousemove', (ev, d) => {
+        if(mode === 'medium' || mode === 'hard') return;
+        const n = gameName(d.properties && d.properties.name || '');
+        if(n && NEIGHBORS[n]){
+          tooltip.style.opacity = '1';
+          tooltip.textContent = n;
+          const r = wrap.getBoundingClientRect();
+          // Position cleanly above cursor
+          tooltip.style.left = (ev.clientX - r.left) + 'px';
+          tooltip.style.top = (ev.clientY - r.top) + 'px';
+        }
+      })
+      .on('mouseleave', () => { tooltip.style.opacity = '0'; });
+
+    // Inner mesh strokes
+    meshSel = svgEl.append('path')
+      .datum(topojson.mesh(world, world.objects.countries, (a, b) => a !== b))
+      .attr('d', pathGen).attr('fill', 'none')
+      .attr('stroke', 'rgba(100,116,139,0.25)').attr('stroke-width', '0.5px')
+      .style('pointer-events', 'none');
+
+    updateModeHint();
+    newGame();
+  }).catch(() => {
+    wrap.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Map failed to load.</div>';
+  });
+}
+
+function newGame(){
+  const pair = pickPair();
+  if(!pair){ setTimeout(newGame, 100); return; }
+  G = {...pair, solved:false, revealed:false, attempts:0};
+  userPath = [G.start];
+  
+  renderMission();
+  renderStats();
+  renderTrail();
+  hideMsg();
+  updateMap();
+  
+  document.getElementById('btn-reveal').style.display = '';
+  document.getElementById('cinput').value = '';
+  acList = []; renderAC();
+}
+
+function renderMission(){
+  document.getElementById('mission-bar').innerHTML = `
+    <span class="country-pill pill-start">${G.start}</span>
+    <span class="mission-sep">→</span>
+    <span class="country-pill pill-end">${G.end}</span>
+  `;
+  document.getElementById('s-opt').textContent = G.shortest.length - 1;
+}
+
+function renderStats(){
+  document.getElementById('s-your').textContent = Math.max(0, userPath.length - 1);
+  document.getElementById('s-tries').textContent = G.attempts;
+}
+
+function renderTrail(){
+  const el = document.getElementById('trail');
+  if(!userPath.length){ el.innerHTML = '<span class="trail-empty">Your route will appear here</span>'; return; }
+  
+  el.innerHTML = userPath.map((c, i) => {
+    let cls = 'trail-chip';
+    if(i === 0) cls += ' t-start';
+    else if(c === G.end && G.solved) cls += ' t-end';
+    else if(G.solved) cls += ' t-correct';
+    else cls += ' t-guess';
+    
+    const rm = (i > 0 && !G.solved) ? `<span class="trail-x" onclick="removeAt(${i})">✕</span>` : '';
+    const arr = i > 0 ? '<span class="trail-arr">›</span>' : '';
+    return arr + `<span class="${cls}">${c}${rm}</span>`;
+  }).join('');
+}
+
+function removeAt(i){
+  if(i <= 0 || G.solved) return;
+  userPath = userPath.slice(0, i);
+  renderTrail(); renderStats(); hideMsg(); updateMap();
+}
+
+function addCountry(name){
+  if(G.solved) return;
+  if(name === G.start){ showMsg('That\'s the starting country!', 'err'); return; }
+  if(userPath.includes(name)){ showMsg(`${name} is already in your route.`, 'err'); return; }
+  
+  const prev = userPath[userPath.length - 1];
+  if(!(NEIGHBORS[prev]||[]).includes(name)){ showMsg(`${name} doesn't border ${prev}.`, 'err'); return; }
+  
+  userPath.push(name);
+  G.attempts++;
+  hideMsg();
+  
+  if(name === G.end){
+    G.solved = true;
+    const opt = G.shortest.length - 1, yours = userPath.length - 1;
+    if(yours === opt) showMsg(`Perfect! Optimal route — ${yours} steps.`, 'ok');
+    else showMsg(`Reached ${G.end} in ${yours} steps. Optimal was ${opt}.`, 'info');
+    document.getElementById('btn-reveal').style.display = 'none';
+  }
+  renderTrail(); renderStats(); updateMap();
+}
+
+function submitInput(){
+  const v = document.getElementById('cinput').value.trim();
+  if(!v) return;
+  
+  if(acIdx >= 0 && acList[acIdx]){
+    const chosen = acList[acIdx];
+    acList = []; acIdx = -1; renderAC();
+    addCountry(chosen);
+    document.getElementById('cinput').value = '';
+    return;
+  }
+  
+  const m = ALL.find(c => c.toLowerCase() === v.toLowerCase());
+  if(m) addCountry(m);
+  else showMsg(`"${v}" not recognised.`, 'err');
+  
+  document.getElementById('cinput').value = '';
+  acList = []; renderAC();
+}
+
+function doReveal(){
+  G.revealed = true;
+  showMsg('Shortest: ' + G.shortest.join(' → '), 'info');
+  updateMap();
+}
+
+function showMsg(txt, type){
+  const el = document.getElementById('msgbar');
+  el.textContent = txt;
+  el.className = 'msg-bar ' + (type === 'err' ? 'msg-err' : type === 'ok' ? 'msg-ok' : 'msg-info');
+  el.style.display = 'block';
+}
+function hideMsg(){ document.getElementById('msgbar').style.display = 'none'; }
+
+function renderAC(){
+  const drop = document.getElementById('acdrop');
+  if(!acList.length){ drop.style.display = 'none'; return; }
+  drop.style.display = 'block';
+  drop.innerHTML = acList.map((c, i) => `<div class="ac-item${i === acIdx ? ' sel' : ''}" onmousedown="pickAC(${i})">${c}</div>`).join('');
+}
+
+function pickAC(i){
+  const c = acList[i];
+  acList = []; acIdx = -1; renderAC();
+  addCountry(c);
+  document.getElementById('cinput').value = '';
+}
+
+const inp = document.getElementById('cinput');
+inp.addEventListener('input', e => {
+  const v = e.target.value.trim();
+  acIdx = -1;
+  if(!v){ acList = []; renderAC(); return; }
+  acList = ALL.filter(c => c.toLowerCase().startsWith(v.toLowerCase())).slice(0, 7);
+  renderAC();
+});
+
+inp.addEventListener('keydown', e => {
+  if(e.key === 'ArrowDown'){ acIdx = Math.min(acIdx + 1, acList.length - 1); renderAC(); e.preventDefault(); }
+  else if(e.key === 'ArrowUp'){ acIdx = Math.max(acIdx - 1, 0); renderAC(); e.preventDefault(); }
+  else if(e.key === 'Enter'){ submitInput(); }
+  else if(e.key === 'Escape'){ acList = []; renderAC(); }
+});
+
+inp.addEventListener('blur', () => setTimeout(() => { acList = []; renderAC(); }, 150));
+
+initMap();
+</script>
+</body>
+</html>
